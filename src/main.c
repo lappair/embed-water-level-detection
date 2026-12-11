@@ -309,21 +309,26 @@ void app_main(void)
 #endif
 
     float median_cm = compute_median(samples, valid_count);
+    int64_t sensor_done_us = esp_timer_get_time();
+    int64_t ping_active_us = (sensor_done_us - cycle_start_us > total_light_us)
+                                 ? (sensor_done_us - cycle_start_us - total_light_us)
+                                 : 0;
     ESP_LOGI(TAG, ">>> [STATUS: OLAH_DATA] Median = %.2f cm (%d/%d sampel valid)",
              median_cm, valid_count, PING_COUNT);
 
     // ------------------------------------------------------------------------
-    // FASE 3: MENGIRIM DATA & STATUS CUE KE SERVER (Wi-Fi ON)
+    // FASE 3: MENGIRIM DATA & STATUS CUE KE SERVER (Wi-Fi ON) — 5s hold di MEASURE_MODE 1
     // ------------------------------------------------------------------------
+    int64_t wifi_start_us = esp_timer_get_time();
     ESP_LOGI(TAG, ">>> [STATUS: MENGIRIM] Menyalakan Wi-Fi & mengirim data ke %s...", SERVER_URL);
     if (wifi_init_sta()) {
-        char info[96];
-        snprintf(info, sizeof(info), "valid=%d/%d mode=%s",
-                 valid_count, PING_COUNT, MEASURE_MODE ? "UKUR_ARUS" : "FINAL");
+        char info[120];
+        snprintf(info, sizeof(info), "valid=%d/%d t_ping=%.1fms t_light=%.1fms",
+                 valid_count, PING_COUNT, ping_active_us / 1000.0, total_light_us / 1000.0);
         send_http_status("MENGIRIM", median_cm, boot_count, info);
 
 #if MEASURE_MODE
-        // Tahan fase kirim Wi-Fi agar mudah dibaca di multimeter, kirim status berkala
+        // Tahan fase kirim Wi-Fi 5 detik agar mudah dibaca di multimeter
         ESP_LOGI(TAG, "    [MENGIRIM HOLD] Menahan fase Wi-Fi aktif selama %d ms untuk ukur arus...",
                  TX_HOLD_MS);
         int steps = TX_HOLD_MS / 1000;
@@ -335,8 +340,9 @@ void app_main(void)
 
         // Cue terakhir ke server tepat sebelum Wi-Fi mati & masuk Deep-Sleep
         snprintf(info, sizeof(info),
-                 "Masuk DEEP_SLEEP %ds -> lalu PING_SENSOR %ds -> lalu LIGHT_SLEEP %ds",
-                 DEEP_SLEEP_SECONDS, SENSOR_ACTIVE_HOLD_MS / 1000, LIGHT_SLEEP_MS / 1000);
+                 "Masuk DEEP_SLEEP %ds -> PING_SENSOR %ds -> LIGHT_SLEEP %ds -> MENGIRIM %ds",
+                 DEEP_SLEEP_SECONDS, SENSOR_ACTIVE_HOLD_MS / 1000,
+                 LIGHT_SLEEP_MS / 1000, TX_HOLD_MS / 1000);
         send_http_status("DEEP_SLEEP", -1.0f, boot_count, info);
 #endif
         esp_wifi_disconnect();
@@ -344,11 +350,11 @@ void app_main(void)
         ESP_LOGE(TAG, "[WIFI] Timeout koneksi, skip kirim ke server");
     }
     esp_wifi_stop();
+    int64_t wifi_us = esp_timer_get_time() - wifi_start_us;
 
-    int64_t total_awake_us = esp_timer_get_time() - cycle_start_us;
-    int64_t active_us = (total_awake_us > total_light_us) ? (total_awake_us - total_light_us) : 0;
-    ESP_LOGI(TAG, "[TIMING] t_active=%.1f ms | t_light=%.1f ms | t_deep=%d ms",
-             active_us / 1000.0, total_light_us / 1000.0, DEEP_SLEEP_SECONDS * 1000);
+    ESP_LOGI(TAG, "[TIMING] t_ping=%.1f ms | t_light=%.1f ms | t_wifi=%.1f ms | t_deep=%d ms",
+             ping_active_us / 1000.0, total_light_us / 1000.0,
+             wifi_us / 1000.0, DEEP_SLEEP_SECONDS * 1000);
 
     // ------------------------------------------------------------------------
     // FASE 4: DEEP-SLEEP

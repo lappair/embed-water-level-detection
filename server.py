@@ -28,9 +28,13 @@ class SensorHandler(BaseHTTPRequestHandler):
         except Exception as e:
             print(f"[{waktu}] Raw: {body} (err: {e})")
 
+        resp = b"OK"
         self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(resp)))
+        self.send_header("Connection", "close")
         self.end_headers()
-        self.wfile.write(b"OK")
+        self.wfile.write(resp)
 
     def log_message(self, format, *args):
         pass  # Matikan log HTTP bawaan biar terminal bersih

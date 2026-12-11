@@ -57,6 +57,7 @@ static int s_retry_num = 0;
 
 // Bertahan selama deep-sleep di RTC slow memory
 RTC_DATA_ATTR static int boot_count = 0;
+RTC_DATA_ATTR static float last_t_wifi_ms = -1.0f;
 
 static void flush_uart_before_sleep(void)
 {
@@ -322,9 +323,19 @@ void app_main(void)
     int64_t wifi_start_us = esp_timer_get_time();
     ESP_LOGI(TAG, ">>> [STATUS: MENGIRIM] Menyalakan Wi-Fi & mengirim data ke %s...", SERVER_URL);
     if (wifi_init_sta()) {
-        char info[120];
-        snprintf(info, sizeof(info), "valid=%d/%d t_ping=%.1fms t_light=%.1fms",
-                 valid_count, PING_COUNT, ping_active_us / 1000.0, total_light_us / 1000.0);
+        float t_wifi_conn_ms = (esp_timer_get_time() - wifi_start_us) / 1000.0f;
+        char info[140];
+        if (last_t_wifi_ms > 0.0f) {
+            snprintf(info, sizeof(info),
+                     "valid=%d/%d t_ping=%.1fms t_light=%.1fms t_wifi_conn=%.1fms prev_t_wifi=%.1fms",
+                     valid_count, PING_COUNT, ping_active_us / 1000.0, total_light_us / 1000.0,
+                     t_wifi_conn_ms, last_t_wifi_ms);
+        } else {
+            snprintf(info, sizeof(info),
+                     "valid=%d/%d t_ping=%.1fms t_light=%.1fms t_wifi_conn=%.1fms",
+                     valid_count, PING_COUNT, ping_active_us / 1000.0, total_light_us / 1000.0,
+                     t_wifi_conn_ms);
+        }
         send_http_status("MENGIRIM", median_cm, boot_count, info);
 
 #if MEASURE_MODE
@@ -351,6 +362,7 @@ void app_main(void)
     }
     esp_wifi_stop();
     int64_t wifi_us = esp_timer_get_time() - wifi_start_us;
+    last_t_wifi_ms = wifi_us / 1000.0f;
 
     ESP_LOGI(TAG, "[TIMING] t_ping=%.1f ms | t_light=%.1f ms | t_wifi=%.1f ms | t_deep=%d ms",
              ping_active_us / 1000.0, total_light_us / 1000.0,

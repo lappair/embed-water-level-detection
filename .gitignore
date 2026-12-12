@@ -6,3 +6,10 @@
 .vscode/launch.json
 .vscode/ipch
 compile_commands.json
+
+# PlatformIO build & local runtime logs
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+log_sensor.csv

@@ -37,3 +37,8 @@ Isi angka hasil ukur ke `data/power_measurements.csv` lalu jalankan:
 ```bash
 python tools/battery_estimator.py
 ```
+
+## Menjalankan Firmware & Server
+- **Build & Upload (ESP-IDF / PlatformIO):** `pio run -t upload`
+- **Serial Monitor:** `pio device monitor`
+- **Jalankan Server Penerima:** `python3 server.py`

@@ -1,4 +1,4 @@
-scenario,i_active_ma,t_active_ms,i_light_ma,t_light_ms,i_deep_ma,t_deep_ms
-TEMPLATE_ESP32S3_DevKit_TanpaPowerGate_GANTI_DATA_UKUR,55.0,45.0,4.5,240.0,3.2000,120000.0
-TEMPLATE_ESP32S3_DevKit_DenganPowerGate_GANTI_DATA_UKUR,55.0,45.0,4.5,240.0,0.8000,120000.0
-TEMPLATE_ESP32S3_BareModule_PowerGate_Datasheet,45.0,45.0,1.2,240.0,0.0150,120000.0
+scenario,i_active_ma,t_active_ms,i_light_ma,t_light_ms,i_wifi_ma,t_wifi_ms,i_deep_ma,t_deep_ms
+Aktual_DevKit_ESP32S3_HCSR04_WiFi_Avg67.5mA,38.0,100.6,9.5,231.8,67.5,1431.3,6.5000,120000.0
+Aktual_DevKit_ESP32S3_HCSR04_WiFi_Peak90mA,38.0,100.6,9.5,231.8,90.0,1431.3,6.5000,120000.0
+Proyeksi_BareModule_PowerGate_TanpaWiFi,38.0,100.6,1.2,231.8,0.0,0.0,0.0150,120000.0

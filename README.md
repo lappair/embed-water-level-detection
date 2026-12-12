@@ -1,5 +1,7 @@
 # Low-Power ESP32-S3 Water Tank Level Sensor Node (Alternatif C — ESP-IDF)
 
+**Kontributor:** [Athallah (`@lappair`)](https://github.com/lappair) & [Nicholas Benaya (`@nicholasbenaya`)](https://github.com/nicholasbenaya) — lihat [Grafik Kontributor](https://github.com/lappair/embed-water-level-detection/graphs/contributors) & [Riwayat Commit](https://github.com/lappair/embed-water-level-detection/commits/main).
+
 Node sensor level air tandon berbasis **ESP32-S3 (ESP-IDF)** dan **HC-SR04** dengan kombinasi **Light Sleep** dan **Deep Sleep**, dilengkapi mode uji ukur arus per fase + status cue di Serial Monitor dan `server.py`.
 
 ## Mode Operasi di `src/main.c`

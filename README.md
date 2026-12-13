@@ -45,11 +45,22 @@ Pengukuran arus dilakukan dengan **multimeter digital seri** di jalur `5VIN` pad
 
 ## 4. Perhitungan Umur Baterai 2000 mAh
 
-Rumus arus rata-rata tertimbang waktu ($T_{\text{total}} = 121.739{,}7\text{ ms}$):
+Total durasi 1 siklus: $T_{\text{total}} = 100.6 + 231.7 + 1407.4 + 120000 = 121739.7\text{ ms}$ ($\approx 121.74\text{ detik}$).
 
-$$I_{\text{avg}} = \frac{I_{\text{ping}}\cdot t_{\text{ping}} + I_{\text{light}}\cdot t_{\text{light}} + I_{\text{wifi}}\cdot t_{\text{wifi}} + I_{\text{deep}}\cdot t_{\text{deep}}}{t_{\text{ping}} + t_{\text{light}} + t_{\text{wifi}} + t_{\text{deep}}} = 3{,}96\text{ mA}$$
+```math
+\begin{aligned}
+I_{\text{avg}} &= \frac{I_{\text{ping}}\cdot t_{\text{ping}} + I_{\text{light}}\cdot t_{\text{light}} + I_{\text{wifi}}\cdot t_{\text{wifi}} + I_{\text{deep}}\cdot t_{\text{deep}}}{t_{\text{ping}} + t_{\text{light}} + t_{\text{wifi}} + t_{\text{deep}}} \\[6pt]
+&= \frac{(38.6 \times 100.6) + (6.3 \times 231.7) + (57.5 \times 1407.4) + (3.3 \times 120000)}{100.6 + 231.7 + 1407.4 + 120000} \\[6pt]
+&= \frac{3883.16 + 1459.71 + 80925.50 + 396000.00}{121739.7} = \frac{482268.37}{121739.7} \approx 3.9615\text{ mA}
+\end{aligned}
+```
 
-$$\text{Umur Ideal} = \frac{2000\text{ mAh}}{I_{\text{avg}}}, \qquad \text{Umur Realistis (80\%)} = \frac{1600\text{ mAh}}{I_{\text{avg}}}$$
+```math
+\begin{aligned}
+\text{Umur Ideal (100\%)} &= \frac{2000\text{ mAh}}{3.9615\text{ mA}} \approx 504.9\text{ jam} \approx 21.0\text{ hari} \\[6pt]
+\text{Umur Realistis (80\%)} &= \frac{2000 \times 0.8\text{ mAh}}{3.9615\text{ mA}} = \frac{1600\text{ mAh}}{3.9615\text{ mA}} \approx 403.9\text{ jam} \approx 16.8\text{ hari}
+\end{aligned}
+```
 
 | Skenario (Baterai 2000 mAh) | $I_{\text{avg}}$ (mA) | Umur Ideal (100%) | Umur Realistis (80%) |
 |---|---:|---:|---:|
@@ -60,7 +71,7 @@ $$\text{Umur Ideal} = \frac{2000\text{ mAh}}{I_{\text{avg}}}, \qquad \text{Umur 
 
 **Analisis Singkat:**
 - Kombinasi Deep-Sleep + Light-Sleep **9,8× lebih awet** dibanding mode tanpa sleep.
-- Sekitar **82,1%** konsumsi total saat ini berasal dari arus baseline Deep-Sleep `3,3 mA` (overhead LDO/LED/USB-UART pada board DevKitC-1 serta arus idle HC-SR04 yang tersambung langsung ke 5V). Pada proyeksi **bare module ESP32-S3 + transistor *power gating* HC-SR04** tanpa Wi-Fi (`I_deep ≈ 0,015 mA`, `I_light ≈ 1,2 mA`), penghematan Light-Sleep terhadap `delay(60)` meningkat menjadi **59,2%** dengan $I_{\text{avg}} \approx 0{,}05\text{ mA}$.
+- Sekitar **82,1%** konsumsi total saat ini berasal dari arus baseline Deep-Sleep `3,3 mA` (overhead LDO/LED/USB-UART pada board DevKitC-1 serta arus idle HC-SR04 yang tersambung langsung ke 5V). Pada proyeksi **bare module ESP32-S3 + transistor *power gating* HC-SR04** tanpa Wi-Fi (`I_deep ≈ 0,015 mA`, `I_light ≈ 1,2 mA`), penghematan Light-Sleep terhadap `delay(60)` meningkat menjadi **59,2%** dengan $I_{\text{avg}} \approx 0.05\text{ mA}$.
 
 ---
 

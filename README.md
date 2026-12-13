@@ -2,45 +2,76 @@
 
 **Kontributor:** [Athallah (`@lappair`)](https://github.com/lappair) & [Nicholas Benaya (`@nicholasbenaya`)](https://github.com/nicholasbenaya) — lihat [Grafik Kontributor](https://github.com/lappair/embed-water-level-detection/graphs/contributors) & [Riwayat Commit](https://github.com/lappair/embed-water-level-detection/commits/main).
 
-Node sensor level air tandon berbasis **ESP32-S3 (ESP-IDF)** dan **HC-SR04** dengan kombinasi **Light Sleep** dan **Deep Sleep**, dilengkapi mode uji ukur arus per fase + status cue di Serial Monitor dan `server.py`.
+Node sensor level air tandon hemat energi berbasis **ESP32-S3-DevKitC-1 (ESP-IDF 6.1)** dan sensor ultrasonik **HC-SR04** yang menggabungkan **Deep Sleep (2 menit)** dan **Light Sleep (60 ms antar-ping)**, lengkap dengan pengukuran arus tiap fase dan perhitungan umur baterai **2000 mAh**.
 
-## Mode Operasi di `src/main.c`
+---
+
+## 1. Wiring Hardware
+
+| Komponen / Pin | Koneksi ke ESP32-S3 | Catatan |
+|---|---|---|
+| Suplai Daya | Baterai 18650 2S → Step-Down **5,00V** → `5VIN` & `GND` | Multimeter dipasang **seri** antara `OUT+` step-down dan `5VIN` (+ `VCC` HC-SR04) dengan USB dicabut saat ukur arus. |
+| `VCC` / `GND` HC-SR04 | `5V` / `GND` | Suplai bersama 5,00V dari step-down. |
+| `TRIG` HC-SR04 | `GPIO 4` | Pulsa trigger 10 µs. |
+| `ECHO` HC-SR04 | `GPIO 5` **via Voltage Divider** | `ECHO → 1 kΩ → GPIO 5 → 2 kΩ → GND` (~3,33V, aman untuk GPIO 3,3V ESP32-S3). |
+
+---
+
+## 2. Alasan Pemakaian Deep-Sleep & Light-Sleep
+
+Siklus berjalan tertutup di `app_main()` (`src/main.c`) dengan counter siklus disimpan di `RTC_DATA_ATTR`:
+
+1. **Deep-Sleep (`esp_deep_sleep_start`) — Jeda 2 menit (120 s):**
+   - Perubahan tinggi permukaan air tandon berlangsung lambat (skala menit), sehingga CPU dan RAM utama dapat dimatikan penuh selama 120 detik dan hanya menyisakan RTC timer serta RTC slow memory.
+2. **Light-Sleep (`esp_light_sleep_start`) — Jeda wajib ≥ 60 ms antar-ping (5 sampel, median filter):**
+   - Datasheet HC-SR04 mewajibkan jeda minimal **60 ms** antar-ping agar sisa gema pantulan sebelumnya reda sebelum ping berikutnya dikirim.
+   - Menggunakan `delay()` membuat CPU tetap aktif pada **38,6 mA** selama `4 × 60 ms`. Sebaliknya, deep-sleep untuk jeda 60 ms tidak efisien karena biaya reboot ratusan milidetik.
+   - **Light-Sleep** menurunkan arus fase sensor sebesar **83,7%** (`38,6 mA → 6,3 mA`) sambil mempertahankan isi RAM (array 5 sampel) dan bangun kembali dalam **< 1 ms** tanpa reboot. Kelima sampel lalu disaring dengan **median filter** untuk membuang noise pantulan air.
+
+---
+
+## 3. Hasil Pengukuran Arus & Durasi Aktual (4 Fase)
+
+Pengukuran arus dilakukan dengan **multimeter digital seri** di jalur `5VIN` pada `MEASURE_MODE 1` (tiap fase ditahan 5 detik agar terbaca stabil), sedangkan durasi aktual diambil dari mode normal `MEASURE_MODE 0` (`Jarak: 6,21 cm`, `valid=5/5`, interval tepat 2 menit di `server.py`):
+
+| Fase | Arus Terukur ($I$) | Durasi Aktual ($t$) | Porsi Energi per Siklus | Keterangan |
+|---|---:|---:|---:|---|
+| **1. Ping Sensor (Active)** | **38,6 mA** | **100,6 ms** | 0,81% | 5× ping HC-SR04 + hitung median (Wi-Fi OFF) |
+| **2. Light-Sleep** | **6,3 mA** | **231,7 ms** | 0,30% | 4× jeda ~60 ms antar-ping (turun 83,7% dari 38,6 mA) |
+| **3. Kirim Wi-Fi (HTTP POST)** | **57,5 mA** *(rentang 25–90 mA)* | **1407,4 ms** | 16,78% | Konek Wi-Fi, POST ke `server.py`, lalu `esp_wifi_stop()` |
+| **4. Deep-Sleep** | **3,3 mA** | **120.000,0 ms** | 82,11% | Jeda antar-siklus 2 menit |
+
+---
+
+## 4. Perhitungan Umur Baterai 2000 mAh
+
+Rumus arus rata-rata tertimbang waktu ($T_{\text{total}} = 121.739{,}7\text{ ms}$):
+
+$$I_{\text{avg}} = \frac{I_{\text{ping}}\cdot t_{\text{ping}} + I_{\text{light}}\cdot t_{\text{light}} + I_{\text{wifi}}\cdot t_{\text{wifi}} + I_{\text{deep}}\cdot t_{\text{deep}}}{t_{\text{ping}} + t_{\text{light}} + t_{\text{wifi}} + t_{\text{deep}}} = 3{,}96\text{ mA}$$
+
+$$\text{Umur Ideal} = \frac{2000\text{ mAh}}{I_{\text{avg}}}, \qquad \text{Umur Realistis (80\%)} = \frac{1600\text{ mAh}}{I_{\text{avg}}}$$
+
+| Skenario (Baterai 2000 mAh) | $I_{\text{avg}}$ (mA) | Umur Ideal (100%) | Umur Realistis (80%) |
+|---|---:|---:|---:|
+| **1. Tanpa Sleep (Always Active)** | `38,82 mA` | 51,5 jam (2,1 hari) | 41,2 jam (1,7 hari) |
+| **2. Deep-Sleep Saja (`delay(60)` antar-ping)** | `4,02 mA` | 497,1 jam (20,7 hari) | 397,7 jam (16,6 hari) |
+| **3. Deep-Sleep + Light-Sleep (Implementasi)** | **`3,96 mA`** | **504,9 jam (21,0 hari)** | **403,9 jam (16,8 hari)** |
+| *Worst-case Wi-Fi puncak (`I_wifi = 90 mA`)* | `4,34 mA` | 461,1 jam (19,2 hari) | 368,9 jam (15,4 hari) |
+
+**Analisis Singkat:**
+- Kombinasi Deep-Sleep + Light-Sleep **9,8× lebih awet** dibanding mode tanpa sleep.
+- Sekitar **82,1%** konsumsi total saat ini berasal dari arus baseline Deep-Sleep `3,3 mA` (overhead LDO/LED/USB-UART pada board DevKitC-1 serta arus idle HC-SR04 yang tersambung langsung ke 5V). Pada proyeksi **bare module ESP32-S3 + transistor *power gating* HC-SR04** tanpa Wi-Fi (`I_deep ≈ 0,015 mA`, `I_light ≈ 1,2 mA`), penghematan Light-Sleep terhadap `delay(60)` meningkat menjadi **59,2%** dengan $I_{\text{avg}} \approx 0{,}05\text{ mA}$.
+
+---
+
+## 5. Mode Operasi & Cara Menjalankan
 
 Ubah `#define MEASURE_MODE` di baris atas `src/main.c`:
+- `MEASURE_MODE 0` — **Mode Final:** 5× ping + Light-Sleep 60 ms antar-ping + median filter + HTTP POST + Deep-Sleep 120 detik.
+- `MEASURE_MODE 1` — **Mode Ukur Arus:** menahan tiap fase selama 5 detik (`PING_SENSOR 5s → LIGHT_SLEEP 5s → MENGIRIM_HOLD 5s → DEEP_SLEEP 5s`) dengan status cue di Serial Monitor dan `server.py`.
 
-| Mode | Tujuan | Siklus Fase |
-|---|---|---|
-| `MEASURE_MODE 1` *(default saat ini)* | **Ukur arus per fase di multimeter** | 1. **PING_SENSOR** (5 s, HC-SR04 aktif, Wi-Fi OFF) → 2. **LIGHT_SLEEP** (5 s, Wi-Fi OFF) → 3. **MENGIRIM** (Wi-Fi ON + HTTP POST ke `server.py`, ditahan 5 s) → 4. **DEEP_SLEEP** (5 s). |
-| `MEASURE_MODE 0` | **Mode Final (Hemat Energi)** | 5× ping HC-SR04 dengan jeda wajib **Light-Sleep 60 ms** antar-ping → median filter → kirim HTTP POST → **Deep-Sleep 120 s (2 menit)**. |
-
-## Cara Jalankan Pengujian & Ukur Arus
-
-1. Jalankan server cue di laptop (terminal 1):
-   ```bash
-   python server.py
-   ```
-2. Pastikan `WIFI_SSID`, `WIFI_PASS`, dan `SERVER_URL` di `src/main.c` sesuai IP laptop Anda, lalu build & upload:
-   ```bash
-   pio run -t upload
-   pio device monitor -b 115200
-   ```
-   *(Catatan Windows: ESP-IDF menolak spasi di path folder; jika path berisi spasi, jalankan `pio run` lewat Windows ShortPath atau pindahkan folder ke path tanpa spasi seperti `C:\embed-water-level-detection`.)*
-3. Cabut kabel USB dari ESP32-S3, suplai `5.00V` via step-down + multimeter **seri** ke pin `5VIN`, lalu pantau status fase secara real-time di terminal `server.py`:
-   - Tepat saat `server.py` mencetak `STATUS: DEEP_SLEEP`:
-     - **Detik 0–5:** catat arus **Deep-Sleep**
-     - **Detik 5–10:** catat arus **Ping Sensor (Kirim & Terima HC-SR04)**
-     - **Detik 10–15:** catat arus **Light-Sleep**
-     - **Saat muncul `STATUS: MENGIRIM` & `MENGIRIM_HOLD` (5 s):** catat arus **Mengirim Wi-Fi**
-
-## Kalkulasi Umur Baterai 2000 mAh
-
-Isi angka hasil ukur ke `data/power_measurements.csv` lalu jalankan:
-
-```bash
-python tools/battery_estimator.py
-```
-
-## Menjalankan Firmware & Server
-- **Build & Upload (ESP-IDF / PlatformIO):** `pio run -t upload`
-- **Serial Monitor:** `pio device monitor`
-- **Jalankan Server Penerima:** `python3 server.py`
+Perintah utama:
+- **Jalankan Server Penerima:** `python server.py` *(atau `python3 server.py`)*
+- **Build & Upload (PlatformIO ESP-IDF):** `pio run -t upload -t monitor`
+- **Hitung Ulang Umur Baterai dari CSV (`data/power_measurements.csv`):** `python tools/battery_estimator.py`
+- **Naskah Video Demo (~2 menit):** [`docs/Script_Video_Demo.pdf`](docs/Script_Video_Demo.pdf)

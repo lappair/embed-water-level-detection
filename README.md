@@ -1,5 +1,6 @@
 # Low-Power ESP32-S3 Water Tank Level Sensor Node (Alternatif C — ESP-IDF)
 
+**Link Video:** [Tonton Video Demo (Google Drive)](https://drive.google.com/file/d/191eE1VR_LuMR7P1zsulDSDNvYbZuVTyO/view?usp=drive_link)  
 **Kontributor:** [Athallah (`@lappair`)](https://github.com/lappair) & [Nicholas Benaya (`@nicholasbenaya`)](https://github.com/nicholasbenaya) — lihat [Grafik Kontributor](https://github.com/lappair/embed-water-level-detection/graphs/contributors) & [Riwayat Commit](https://github.com/lappair/embed-water-level-detection/commits/main).
 
 Node sensor level air tandon hemat energi berbasis **ESP32-S3-DevKitC-1 (ESP-IDF 6.1)** dan sensor ultrasonik **HC-SR04** yang menggabungkan **Deep Sleep (2 menit)** dan **Light Sleep (60 ms antar-ping)**, lengkap dengan pengukuran arus tiap fase dan perhitungan umur baterai **2000 mAh**.
@@ -85,4 +86,3 @@ Perintah utama:
 - **Jalankan Server Penerima:** `python server.py` *(atau `python3 server.py`)*
 - **Build & Upload (PlatformIO ESP-IDF):** `pio run -t upload -t monitor`
 - **Hitung Ulang Umur Baterai dari CSV (`data/power_measurements.csv`):** `python tools/battery_estimator.py`
-- **Naskah Video Demo (~2 menit):** [`docs/Script_Video_Demo.pdf`](docs/Script_Video_Demo.pdf)
